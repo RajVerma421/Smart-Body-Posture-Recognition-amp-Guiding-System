@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A local, webcam-based posture assistant that shows what it detects and how to sit better.">
+  <meta name="theme-color" content="#0f172a">
+  <title>PostureGuide | Live Posture Intelligence</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M3 12h4l2.5-7 5 14 2.5-7h4"/></svg>
+      </div>
+      <div class="brand-copy">
+        <strong>PostureGuide</strong>
+        <span>LIVE POSTURE INTELLIGENCE</span>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <button id="focus-btn" class="top-btn" type="button" aria-pressed="false" title="Presentation focus mode (F)">
+        <span aria-hidden="true">⤢</span><span>Focus mode</span>
+      </button>
+      <button id="theme-btn" class="top-btn icon-btn" type="button" aria-pressed="false" title="Toggle light / dark theme">
+        <span aria-hidden="true">◐</span>
+      </button>
+      <button id="guide-btn" class="top-btn" type="button" title="Open beginner guide (G)">
+        <span aria-hidden="true">?</span><span>How it works</span>
+      </button>
+      <span id="service-pill" class="service-pill"><i></i><span id="service-text">Ready</span></span>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Hero: explains the purpose before any control is pressed -->
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">WHAT THIS PROJECT DOES</p>
+        <h1>See your posture.<br><span>Understand it instantly.</span></h1>
+        <p class="subhead">
+          A local computer-vision assistant that watches your head and shoulders through a
+          laptop camera, shows the work happening behind the scenes, and gives one clear
+          correction at a time. No full-body view, recording or upload is needed.
+        </p>
+        <div class="intro-actions">
+          <button id="hero-start-btn" class="btn btn-primary btn-lg" type="button">▶ Start live guidance</button>
+          <button id="hero-demo-btn" class="btn btn-light btn-lg" type="button">◉ Run demo</button>
+        </div>
+        <div class="hero-meta" aria-label="Key facts">
+          <span><i></i>100% local</span>
+          <span><i></i>No recording</span>
+          <span><i></i>~20 checks / sec</span>
+        </div>
+      </div>
+
+      <div class="hero-visual" aria-hidden="true">
+        <div class="visual-card">
+          <div class="visual-top"><span>SYSTEM PIPELINE</span><b class="live-dot"></b></div>
+          <div class="visual-row"><span>01</span><div><strong>Capture</strong><small>Webcam frame</small></div><i>✓</i></div>
+          <div class="visual-row"><span>02</span><div><strong>Detect</strong><small>Head &amp; shoulder points</small></div><i>✓</i></div>
+          <div class="visual-row"><span>03</span><div><strong>Analyze</strong><small>Smoothed ratios</small></div><i>✓</i></div>
+          <div class="visual-row"><span>04</span><div><strong>Guide</strong><small>One clear tip</small></div><i>✓</i></div>
+          <div class="visual-foot">camera → points → rules → guidance</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="quick-steps" aria-label="Three simple steps">
+      <div><b>1</b><span>Frame head &amp; shoulders</span></div>
+      <span class="step-arrow" aria-hidden="true">→</span>
+      <div><b>2</b><span>We find your body points</span></div>
+      <span class="step-arrow" aria-hidden="true">→</span>
+      <div><b>3</b><span>You get a tip instantly</span></div>
+    </section>
+
+    <section class="dashboard">
+      <div class="main-column">
+        <div class="camera-panel panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">LIVE VISION</p>
+              <h2>Your camera view</h2>
+              <p>White dots are the points the app found. The top strip shows its decision.</p>
+            </div>
+            <div class="heading-badges">
+              <span id="scenario-chip" class="scenario-chip hidden">Demo</span>
+              <span id="live-pill" class="live-pill" data-tone="idle"><i></i><span id="live-pill-text">OFF</span></span>
+            </div>
+          </div>
+
+          <div class="controls">
+            <button id="start-btn" class="btn btn-primary" type="button">▶ Start camera</button>
+            <button id="demo-btn" class="btn" type="button">◉ Demo</button>
+            <button id="stop-btn" class="btn btn-quiet" type="button">■ Stop</button>
+            <span id="fps" class="fps">— fps</span>
+          </div>
+
+          <div class="video-wrap">
+            <img id="video" data-feed="/video_feed" alt="Webcam view with detected body points" hidden>
+
+            <div id="camera-idle" class="video-message">
+              <div class="frame-guide" aria-hidden="true">
+                <svg viewBox="0 0 260 180">
+                  <rect x="8" y="8" width="244" height="164" rx="18" class="guide-frame"/>
+                  <circle cx="130" cy="62" r="22" class="guide-head"/>
+                  <path d="M86 138 Q130 100 174 138" class="guide-shoulders"/>
+                  <text x="130" y="164" text-anchor="middle" class="guide-label">HEAD + SHOULDERS</text>
+                </svg>
+              </div>
+              <div class="idle-content">
+                <span class="idle-icon" aria-hidden="true">◎</span>
+                <strong>Camera is off</strong>
+                <p>Place your head and shoulders inside the guide, then start live guidance.</p>
+                <button id="idle-start-btn" class="btn btn-primary" type="button">Start live guidance</button>
+              </div>
+            </div>
+
+            <div id="detection-badge" class="detection-badge hidden"><i></i><span id="detection-text">Looking for you…</span></div>
+
+            <div id="camera-error" class="camera-error hidden">
+              <strong>Feed unavailable</strong>
+              <p id="camera-error-text">The camera feed could not be loaded. Check permissions and try again.</p>
+              <button id="retry-btn" class="btn btn-primary" type="button">Retry</button>
+            </div>
+          </div>
+
+          <div class="camera-footer">
+            <div class="privacy-note"><span aria-hidden="true">🔒</span> Video stays on your computer — no recording, no upload.</div>
+            <div class="confidence" title="How clearly the app can see the body points">
+              <span>Confidence</span>
+              <div class="confidence-track"><i id="confidence-bar"></i></div>
+              <b id="confidence-text">—</b>
+            </div>
+          </div>
+        </div>
+
+        <!-- Shows the invisible work in real time -->
+        <section class="activity-panel panel" aria-label="What is happening now">
+          <div class="activity-heading">
+            <div>
+              <p class="eyebrow">WHAT'S HAPPENING RIGHT NOW</p>
+              <h2>The four steps, live</h2>
+            </div>
+            <span id="activity-state" class="state-chip">Waiting to start</span>
+          </div>
+
+          <div class="pipeline">
+            <div class="stage" id="stage-1" data-stage="1">
+              <span class="stage-number">1</span>
+              <div><strong>Camera</strong><small>Frame captured</small></div>
+            </div>
+            <div class="stage" id="stage-2" data-stage="2">
+              <span class="stage-number">2</span>
+              <div><strong>Body found</strong><small>33 points detected</small></div>
+            </div>
+            <div class="stage" id="stage-3" data-stage="3">
+              <span class="stage-number">3</span>
+              <div><strong>Checked</strong><small>Head &amp; shoulders</small></div>
+            </div>
+            <div class="stage" id="stage-4" data-stage="4">
+              <span class="stage-number">4</span>
+              <div><strong>Guidance</strong><small>Tip shown to you</small></div>
+            </div>
+          </div>
+
+          <div class="activity-explanation-wrap">
+            <span class="pulse-dot" aria-hidden="true"></span>
+            <p id="activity-explanation" class="activity-explanation">Press Start to see each step light up here as the app works.</p>
+          </div>
+        </section>
+      </div>
+
+      <aside class="side-column">
+        <div id="status-panel" class="status-panel panel" data-tone="idle">
+          <div class="status-top">
+            <p class="eyebrow">POSTURE STATE</p>
+            <span class="status-beacon" aria-hidden="true"></span>
+          </div>
+
+          <div id="score-ring" class="score-ring" aria-hidden="true">
+            <div class="score-ring-inner">
+              <strong id="score-value">—</strong>
+              <small>/ 100</small>
+            </div>
+          </div>
+
+          <div class="status-title-row">
+            <span id="status-icon" class="status-icon" aria-hidden="true">◎</span>
+            <h2 id="status-title">Waiting</h2>
+          </div>
+          <p id="status-message">Start the camera to begin posture guidance.</p>
+
+          <div class="score-label"><span>Guidance score <small>(not a medical score)</small></span></div>
+          <div class="progress-track"><div id="score-bar" class="progress-bar"></div></div>
+
+          <div class="action-card">
+            <span class="action-label">DO THIS NOW</span>
+            <strong id="action-text">Sit where your head and shoulders can be seen.</strong>
+          </div>
+
+          <div class="metrics">
+            <div>
+              <span>Head over shoulders</span>
+              <b id="metric-head">—</b>
+              <div class="mini-track"><i id="bar-head"></i></div>
+            </div>
+            <div>
+              <span>Shoulders level</span>
+              <b id="metric-shoulder">—</b>
+              <div class="mini-track"><i id="bar-shoulder"></i></div>
+            </div>
+            <div>
+              <span>Upper back (if visible)</span>
+              <b id="metric-torso">—</b>
+              <div class="mini-track"><i id="bar-torso"></i></div>
+            </div>
+          </div>
+
+          <p class="updated">Last reading <span id="updated-at">just now</span></p>
+        </div>
+
+        <div class="tips-panel panel">
+          <div class="tips-head">
+            <p class="eyebrow">SETUP CHECKLIST</p>
+            <h2>Best results</h2>
+          </div>
+          <ul class="check-list">
+            <li><span aria-hidden="true">✓</span><div><strong>Eye-level camera</strong><small>Keep the lens near eye height.</small></div></li>
+            <li><span aria-hidden="true">✓</span><div><strong>Head &amp; shoulders in frame</strong><small>No full-body view needed.</small></div></li>
+            <li><span aria-hidden="true">✓</span><div><strong>Light from the front</strong><small>Avoid a bright window behind you.</small></div></li>
+          </ul>
+          <button id="tips-guide-btn" class="text-btn" type="button">Open the beginner guide →</button>
+        </div>
+      </aside>
+    </section>
+
+    <section class="how-it-works panel">
+      <div class="how-intro">
+        <p class="eyebrow">THE FULL JOURNEY</p>
+        <h2>From camera to helpful tip</h2>
+        <p class="how-note">This is what the app does about 20 times every second. The panel above shows the same steps lighting up live.</p>
+      </div>
+      <div class="steps">
+        <div><b>01</b><strong>Capture</strong><span>Camera sends one frame.</span></div>
+        <div><b>02</b><strong>Find points</strong><span>AI marks points on your head and shoulders.</span></div>
+        <div><b>03</b><strong>Check alignment</strong><span>Simple rules compare head and shoulder position.</span></div>
+        <div><b>04</b><strong>Guide</strong><span>You see a short, clear correction.</span></div>
+      </div>
+    </section>
+
+    <footer>
+      Smart Body Posture Recognition &amp; Guiding System · Python · Flask · OpenCV · MediaPipe Pose<br>
+      <small>Educational use only — it does not diagnose or treat medical conditions.</small>
+    </footer>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- First-run beginner guide -->
+  <div id="welcome-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
+    <div class="modal-card">
+      <div class="modal-top">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M3 12h4l2.5-7 5 14 2.5-7h4"/></svg>
+        </div>
+        <button id="modal-close" class="icon-btn" type="button" aria-label="Close guide">×</button>
+      </div>
+      <p class="eyebrow">BEGINNER GUIDE</p>
+      <h2 id="welcome-title">More than a camera</h2>
+      <p class="modal-lead">Here is what happens when you press <b>Start live guidance</b>:</p>
+      <ol class="modal-steps">
+        <li><span>1</span><div><strong>The camera takes a picture</strong><small>About 20 times each second.</small></div></li>
+        <li><span>2</span><div><strong>The app finds body points</strong><small>Nose, eyes, ears and shoulders — shown as white dots.</small></div></li>
+        <li><span>3</span><div><strong>It checks your sitting position</strong><small>Is your head centred? Are your shoulders level?</small></div></li>
+        <li><span>4</span><div><strong>You get one clear tip</strong><small>Shown here and on the video itself.</small></div></li>
+      </ol>
+      <p class="modal-privacy">🔒 Nothing is saved or uploaded. Your video never leaves this computer.</p>
+      <div class="modal-actions">
+        <button id="modal-start-btn" class="btn btn-primary" type="button">Start live guidance</button>
+        <button id="modal-demo-btn" class="btn" type="button">Try the demo</button>
+        <button id="modal-skip-btn" class="text-btn" type="button">Skip for now</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
