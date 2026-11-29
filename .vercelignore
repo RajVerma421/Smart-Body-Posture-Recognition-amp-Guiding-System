@@ -1,0 +1,13 @@
+# The hosted deployment is a static site. Keep the local Python service,
+# its dependencies and test data out of the Vercel upload so Vercel does not
+# detect a Flask project.
+*.py
+*.pyc
+__pycache__/
+.venv/
+models/
+tests/
+scripts/
+requirements*.txt
+pytest.ini
+.git/

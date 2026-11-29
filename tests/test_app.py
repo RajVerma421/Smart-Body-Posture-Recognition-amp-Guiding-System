@@ -53,6 +53,7 @@ def test_index_page_serves_dashboard(app_client):
     assert b"Focus mode" in response.data
     assert b"LAPTOP-CAMERA POSTURE POSTERS" not in response.data
     assert b"COLLEGE MAJOR PROJECT" not in response.data
+    assert b'<base href="/">' in response.data
     assert b'href="static/style.css"' in response.data
     assert b'src="static/script.js"' in response.data
     assert b'src="static/browser_engine.js"' in response.data
@@ -76,6 +77,10 @@ def test_vercel_config_serves_index_as_static_site():
     root = Path(__file__).parents[1]
     config = json.loads((root / "vercel.json").read_text(encoding="utf-8"))
     assert {"source": "/", "destination": "/templates/index.html"} in config["rewrites"]
+    assert config["framework"] is None
+    assert config["installCommand"] == ""
+    ignore = (root / ".vercelignore").read_text(encoding="utf-8")
+    assert "app.py" in ignore or "*.py" in ignore
     assert json.loads((root / "health").read_text(encoding="utf-8"))["ok"] is False
 
 

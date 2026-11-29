@@ -43,7 +43,7 @@ The hosted version is a **static site**. A serverless function cannot reach a vi
 
 1. Push this repository to GitHub.
 2. In Vercel, choose **Add New → Project** and import the repository.
-3. Keep the detected settings (no build command is required) and deploy. `vercel.json` maps `/` to `templates/index.html` and caches static assets.
+3. Set **Framework Preset** to **Other** if Vercel does not pick it up automatically. `vercel.json` already sets `framework: null`, skips the Python install step, maps `/` to `templates/index.html`, and caches static assets. `.vercelignore` keeps `app.py` and other local-only Python files out of the upload so Vercel does not try to build a Flask app.
 4. Open the deployment over **HTTPS**. Click **Start live guidance** and allow camera access when prompted. Demo mode works without granting camera permission.
 
 Notes:
