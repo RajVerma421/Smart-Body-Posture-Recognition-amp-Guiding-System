@@ -23,7 +23,9 @@ VERSION = "1.0.0"
 def create_app(config: Config | None = None) -> Flask:
     """Application factory; keeps tests and production setup separate."""
     config = config or Config.from_env()
-    app = Flask(__name__)
+    # index.html lives at the repository root so the same file is served
+    # directly by Vercel and by Flask locally.
+    app = Flask(__name__, template_folder=".")
     app.config["POSTURE_CONFIG"] = config
 
     worker = CameraWorker(config)

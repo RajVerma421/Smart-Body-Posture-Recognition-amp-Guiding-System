@@ -39,11 +39,11 @@ Open **http://127.0.0.1:5000**. A short beginner guide explains what happens; pr
 
 ## Deploy to Vercel
 
-The hosted version is a **static site**. A serverless function cannot reach a visitor's laptop camera, so `templates/index.html` loads `static/analyzer.js` and `static/browser_engine.js` and runs MediaPipe PoseLandmarker directly in the browser. The page probes `/health`; when no local Python service is found it silently switches to the browser engine.
+The hosted version is a **static site**. A serverless function cannot reach a visitor's laptop camera, so the root `index.html` loads `static/analyzer.js` and `static/browser_engine.js` and runs MediaPipe PoseLandmarker directly in the browser. The page probes `/health`; when no local Python service is found it silently switches to the browser engine.
 
 1. Push this repository to GitHub.
 2. In Vercel, choose **Add New → Project** and import the repository.
-3. Set **Framework Preset** to **Other** if Vercel does not pick it up automatically. `vercel.json` already sets `framework: null`, skips the Python install step, maps `/` to `templates/index.html`, and caches static assets. `.vercelignore` keeps `app.py` and other local-only Python files out of the upload so Vercel does not try to build a Flask app.
+3. Keep **Root Directory** set to the repository root (`.`) and **Framework Preset** set to **Other**. `vercel.json` already sets `framework: null`, skips the Python install step, and serves the root `index.html` directly. `.vercelignore` keeps `app.py` and other local-only Python files out of the upload so Vercel does not try to build a Flask app.
 4. Open the deployment over **HTTPS**. Click **Start live guidance** and allow camera access when prompted. Demo mode works without granting camera permission.
 
 Notes:
@@ -144,7 +144,7 @@ Webcam --> OpenCV --> MediaPipe Pose            Webcam --> getUserMedia --> Medi
 - `camera_worker.py` - single owner of camera/model, frame buffer and status (local only).
 - `static/analyzer.js` - browser port of the same rules, thresholds and smoothing.
 - `static/browser_engine.js` - browser camera, PoseLandmarker, overlay and demo patterns.
-- `templates/`, `static/` - responsive dashboard shared by both engines.
+- `index.html`, `static/` - responsive dashboard shared by both engines.
 - `vercel.json` - static hosting rules for the hosted build.
 
 ## Troubleshooting

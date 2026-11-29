@@ -57,7 +57,7 @@ The dashboard probes `/health` and automatically selects the available engine.
 - `pose_engine.py`: pose model download/caching and MediaPipe Tasks wrapper.
 - `camera_worker.py`: background camera/pose worker, thread-safe frame and status buffers, demo mode.
 - `posture_analyzer.py`: isolated rule-based analysis logic and status smoothing.
-- `templates/index.html`: shared dashboard structure with camera controls and plain asset paths.
+- `index.html`: shared dashboard structure with camera controls and plain asset paths.
 - `static/style.css`: responsive dashboard design.
 - `static/script.js`: engine selection, status updates and controls.
 - `static/analyzer.js`: browser port of the rules, thresholds and smoothing.
@@ -76,7 +76,7 @@ The dashboard probes `/health` and automatically selects the available engine.
 | Camera control endpoints | Start, Demo and Stop commands return valid JSON; invalid actions return HTTP 400 |
 | MJPEG stream | `/video_feed` returns multipart JPEG frames |
 | Shared static assets | Dashboard, analyzer and browser engine files are served by Flask and Vercel |
-| Vercel config | Root rewrite serves `templates/index.html` as a static page |
+| Vercel config | Root `index.html` is served directly as a static page |
 | Analyzer unit tests | Tests pass for output shape, visibility handling, issue detection and smoothing |
 
 Before final submission, run the application on the actual demonstration laptop and record screenshots of the running dashboard. Do not claim a measured accuracy unless you evaluate it against a labelled test set.

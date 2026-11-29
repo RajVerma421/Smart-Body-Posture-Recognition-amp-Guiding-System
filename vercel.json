@@ -4,9 +4,6 @@
   "outputDirectory": ".",
   "installCommand": "",
   "cleanUrls": true,
-  "rewrites": [
-    { "source": "/", "destination": "/templates/index.html" }
-  ],
   "headers": [
     {
       "source": "/health",
@@ -22,7 +19,7 @@
       ]
     },
     {
-      "source": "/templates/index.html",
+      "source": "/",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }
       ]

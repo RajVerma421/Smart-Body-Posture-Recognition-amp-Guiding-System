@@ -76,7 +76,8 @@ def test_shared_browser_assets_are_served(app_client):
 def test_vercel_config_serves_index_as_static_site():
     root = Path(__file__).parents[1]
     config = json.loads((root / "vercel.json").read_text(encoding="utf-8"))
-    assert {"source": "/", "destination": "/templates/index.html"} in config["rewrites"]
+    assert (root / "index.html").is_file()
+    assert not config.get("rewrites")
     assert config["framework"] is None
     assert config["installCommand"] == ""
     ignore = (root / ".vercelignore").read_text(encoding="utf-8")
