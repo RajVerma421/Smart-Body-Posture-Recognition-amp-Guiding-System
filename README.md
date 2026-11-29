@@ -1,6 +1,6 @@
 # Smart Body Posture Recognition & Guiding System
 
-A local, webcam-based posture assistant. It estimates body landmarks with MediaPipe Pose, checks simple alignment rules, and shows live guidance in a browser dashboard. No video is uploaded or saved.
+A private, webcam-based posture assistant. It estimates body landmarks with MediaPipe Pose, checks simple alignment rules, and shows live guidance in a browser dashboard. No video is uploaded or saved. It runs either with a local Flask backend or as a static Vercel site where inference happens entirely in the visitor's browser.
 
 ## Features
 
@@ -11,9 +11,10 @@ A local, webcam-based posture assistant. It estimates body landmarks with MediaP
 - More accurate laptop-camera checks: the head centre uses nose, eye and ear points weighted by visibility; ratios are scale-invariant; hip-based back checks are skipped when the hips are cropped out.
 - Smoothed status, score and detail bars to avoid flicker from landmark jitter.
 - **Start / Stop camera** and **Demo mode** controls (demo works without a webcam).
-- Automatic first-run download and local caching of the pose model; works offline afterwards.
-- Threaded backend: one worker owns the camera, so multiple browser tabs stay smooth.
-- `/health`, `/api/status`, `/api/camera` and `/video_feed` endpoints, plus unit tests.
+- Automatic model provisioning: cached on disk for local runs, or fetched by the browser on hosted runs.
+- Threaded backend for local runs: one worker owns the camera, so multiple browser tabs stay smooth.
+- Shared dashboard and rules: the browser build uses a JavaScript port of the same thresholds and smoothing.
+- `/health`, `/api/status`, `/api/camera` and `/video_feed` endpoints for local runs, plus unit tests.
 
 ## Requirements
 
@@ -35,6 +36,22 @@ python -m venv .venv
 Open **http://127.0.0.1:5000**. A short beginner guide explains what happens; press **Start live guidance** (or **See a demo**) to begin. The camera stays off until you choose. Press `Ctrl+C` in the terminal to stop.
 
 > Use `.\.venv\Scripts\python.exe` (or activate the venv with `.\.venv\Scripts\Activate.ps1`) so the correct packages are used. Running plain `python app.py` may use a different Python installation without these dependencies.
+
+## Deploy to Vercel
+
+The hosted version is a **static site**. A serverless function cannot reach a visitor's laptop camera, so `templates/index.html` loads `static/analyzer.js` and `static/browser_engine.js` and runs MediaPipe PoseLandmarker directly in the browser. The page probes `/health`; when no local Python service is found it silently switches to the browser engine.
+
+1. Push this repository to GitHub.
+2. In Vercel, choose **Add New → Project** and import the repository.
+3. Keep the detected settings (no build command is required) and deploy. `vercel.json` maps `/` to `templates/index.html` and caches static assets.
+4. Open the deployment over **HTTPS**. Click **Start live guidance** and allow camera access when prompted. Demo mode works without granting camera permission.
+
+Notes:
+
+- Browsers only allow camera access on HTTPS or `localhost`; Vercel provides HTTPS automatically.
+- The first live start downloads the pose model and MediaPipe WASM from public CDNs. Later visits use the browser cache.
+- Nothing is uploaded: frames, landmarks and the overlay stay in the tab. The model is fetched by the browser, not committed to the repository.
+- The local Flask app is unaffected: when `/health` responds, the same page uses the Python/OpenCV engine.
 
 ### macOS / Linux
 
@@ -107,23 +124,28 @@ Tests run in Demo mode, so they do not need a camera or model download.
 ## Architecture
 
 ```
-Webcam ──> OpenCV capture ──> MediaPipe PoseLandmarker (Tasks API)
-                                      │
-                                      v
-                        posture_analyzer.py (rules)
-                                      │
-                                      v
-                 CameraWorker (background thread, latest JPEG + status)
-                                      │
-                    Flask routes ─────┴─────> Browser dashboard
+Local (Flask)                                   Hosted (Vercel static)
+Webcam --> OpenCV --> MediaPipe Pose            Webcam --> getUserMedia --> MediaPipe Tasks
+              |            |                                  |            |
+              v            v                                  v            v
+      posture_analyzer.py rules                        static/analyzer.js rules
+              |                                                 |
+              v                                                 v
+   CameraWorker (thread, MJPEG)                         BrowserEngine + canvas overlay
+              |                                                 |
+              +--------- Flask routes --> shared dashboard <----+
+                         (selected by /health probe)
 ```
 
-- `app.py` — Flask application factory, routes and startup.
-- `config.py` — environment-driven settings.
-- `pose_engine.py` — model provisioning and MediaPipe Tasks wrapper.
-- `posture_analyzer.py` — pure, testable alignment rules and smoothing.
-- `camera_worker.py` — single owner of camera/model, frame buffer and status.
-- `templates/`, `static/` — responsive dashboard.
+- `app.py` - Flask application factory, routes and startup (local only).
+- `config.py` - environment-driven settings for the local engine.
+- `pose_engine.py` - model provisioning and MediaPipe Tasks wrapper (local only).
+- `posture_analyzer.py` - pure, testable alignment rules and smoothing (source of truth).
+- `camera_worker.py` - single owner of camera/model, frame buffer and status (local only).
+- `static/analyzer.js` - browser port of the same rules, thresholds and smoothing.
+- `static/browser_engine.js` - browser camera, PoseLandmarker, overlay and demo patterns.
+- `templates/`, `static/` - responsive dashboard shared by both engines.
+- `vercel.json` - static hosting rules for the hosted build.
 
 ## Troubleshooting
 

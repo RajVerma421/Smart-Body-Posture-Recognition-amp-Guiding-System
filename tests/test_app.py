@@ -1,4 +1,6 @@
+import json
 import time
+from pathlib import Path
 
 import pytest
 
@@ -51,6 +53,30 @@ def test_index_page_serves_dashboard(app_client):
     assert b"Focus mode" in response.data
     assert b"LAPTOP-CAMERA POSTURE POSTERS" not in response.data
     assert b"COLLEGE MAJOR PROJECT" not in response.data
+    assert b'href="static/style.css"' in response.data
+    assert b'src="static/script.js"' in response.data
+    assert b'src="static/browser_engine.js"' in response.data
+    assert b'id="camera-video"' in response.data
+    assert b'id="overlay-canvas"' in response.data
+    assert b"{{" not in response.data
+
+
+def test_shared_browser_assets_are_served(app_client):
+    client, _ = app_client
+    for path in (
+        "/static/style.css",
+        "/static/analyzer.js",
+        "/static/browser_engine.js",
+        "/static/script.js",
+    ):
+        assert client.get(path).status_code == 200
+
+
+def test_vercel_config_serves_index_as_static_site():
+    root = Path(__file__).parents[1]
+    config = json.loads((root / "vercel.json").read_text(encoding="utf-8"))
+    assert {"source": "/", "destination": "/templates/index.html"} in config["rewrites"]
+    assert json.loads((root / "health").read_text(encoding="utf-8"))["ok"] is False
 
 
 def test_status_endpoint_has_expected_shape(app_client):

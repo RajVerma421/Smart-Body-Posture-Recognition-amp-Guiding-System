@@ -10,7 +10,7 @@ It helps users notice possible alignment issues while studying or working at a c
 Python has accessible computer-vision libraries and lets us build a prototype quickly.
 
 **4. What is Flask used for?**  
-Flask serves the web page, streams the camera feed, and provides the latest status as JSON.
+In the local deployment, Flask serves the shared web page, streams the camera feed, and provides the latest status as JSON. The hosted deployment is static and does not need Flask.
 
 **5. What is OpenCV?**  
 OpenCV is a computer-vision library used here to capture frames, convert colors, flip frames, and draw overlays.
@@ -40,7 +40,7 @@ Camera angle, lighting, partial visibility, and heuristic thresholds can affect 
 Create a labelled test set, compare predictions with labels, and calculate metrics such as accuracy, precision, recall, and a confusion matrix.
 
 **14. What is the role of JavaScript?**  
-It polls the Flask JSON status endpoint, updates the score and alignment indicators, and sends Start/Stop/Demo commands to the camera API.
+It updates the score and alignment indicators and sends Start/Stop/Demo commands through one of two engines. Locally it polls the Flask JSON API; on Vercel it drives the browser camera engine directly.
 
 **15. What can be improved next?**  
 Add calibration, sitting/standing modes, break reminders, opt-in summaries, and evaluation on labelled data.
@@ -52,7 +52,7 @@ The system uses a normal laptop webcam and runs on the laptop itself.
 Unit tests check the returned fields, detect head/shoulder/upper-back issues, verify that low visibility still gives guidance with a lighting hint, and confirm that missing required points request adjustment.
 
 **18. What is the main contribution?**  
-A simple integrated prototype connecting pose estimation, rule-based analysis, a Flask backend, and a browser dashboard.
+A simple integrated prototype connecting pose estimation, rule-based analysis, a local Flask backend or browser engine, and a shared browser dashboard.
 
 **19. Why is a background worker used?**  
 A single thread owns the webcam and pose model and publishes only the newest frame/status. This prevents several browser tabs from opening the camera repeatedly and keeps the stream smooth.
@@ -62,3 +62,12 @@ The app switches to Demo mode, which runs the same analyzer on synthetic landmar
 
 **21. How do you reduce incorrect suggestions?**  
 The head centre combines nose, eye and ear points by visibility, shoulder width uses true point distance, low-confidence hip points are ignored, and the score, bars and status are averaged over several frames before display.
+
+**22. Why can the app be deployed on Vercel?**<br>
+A serverless function cannot access a visitor's laptop camera. The deployed build therefore serves the same HTML/CSS/JS as a static site and runs MediaPipe Tasks and the posture rules inside the browser.
+
+**23. Does the hosted version duplicate the Python logic?**<br>
+No. `static/analyzer.js` is a direct port of the thresholds, scoring and smoothing in `posture_analyzer.py`. Both engines send the same status shape to the same dashboard.
+
+**24. Is webcam data uploaded on Vercel?**<br>
+No. Frames are read by `getUserMedia` and processed in the tab; the canvas overlay, landmarks and tips are drawn locally. Only the public model/WASM files are fetched by the browser.

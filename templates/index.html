@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="A local, webcam-based posture assistant that shows what it detects and how to sit better.">
+  <meta name="description" content="A private, webcam-based posture assistant that shows what it detects and how to sit better. Runs locally or directly in your browser.">
   <meta name="theme-color" content="#0f172a">
   <title>PostureGuide | Live Posture Intelligence</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="stylesheet" href="static/style.css">
 </head>
 <body>
   <header class="topbar">
@@ -41,7 +41,7 @@
         <p class="eyebrow">WHAT THIS PROJECT DOES</p>
         <h1>See your posture.<br><span>Understand it instantly.</span></h1>
         <p class="subhead">
-          A local computer-vision assistant that watches your head and shoulders through a
+          A private computer-vision assistant that watches your head and shoulders through a
           laptop camera, shows the work happening behind the scenes, and gives one clear
           correction at a time. No full-body view, recording or upload is needed.
         </p>
@@ -50,7 +50,7 @@
           <button id="hero-demo-btn" class="btn btn-light btn-lg" type="button">◉ Run demo</button>
         </div>
         <div class="hero-meta" aria-label="Key facts">
-          <span><i></i>100% local</span>
+          <span><i></i>Stays on your device</span>
           <span><i></i>No recording</span>
           <span><i></i>~20 checks / sec</span>
         </div>
@@ -100,6 +100,8 @@
 
           <div class="video-wrap">
             <img id="video" data-feed="/video_feed" alt="Webcam view with detected body points" hidden>
+            <video id="camera-video" playsinline muted autoplay aria-label="Your camera view with detected body points" hidden></video>
+            <canvas id="overlay-canvas" aria-hidden="true" hidden></canvas>
 
             <div id="camera-idle" class="video-message">
               <div class="frame-guide" aria-hidden="true">
@@ -128,7 +130,7 @@
           </div>
 
           <div class="camera-footer">
-            <div class="privacy-note"><span aria-hidden="true">🔒</span> Video stays on your computer — no recording, no upload.</div>
+            <div class="privacy-note"><span aria-hidden="true">🔒</span> Video stays on your device — no recording, no upload. <b id="host-badge">Processing locally</b></div>
             <div class="confidence" title="How clearly the app can see the body points">
               <span>Confidence</span>
               <div class="confidence-track"><i id="confidence-bar"></i></div>
@@ -286,6 +288,8 @@
     </div>
   </div>
 
-  <script src="{{ url_for('static', filename='script.js') }}"></script>
+  <script src="static/analyzer.js"></script>
+  <script src="static/browser_engine.js"></script>
+  <script src="static/script.js"></script>
 </body>
 </html>

@@ -12,6 +12,9 @@ const ui = {
   statusIcon: byId('status-icon'),
   statusPanel: byId('status-panel'),
   video: byId('video'),
+  browserVideo: byId('camera-video'),
+  overlayCanvas: byId('overlay-canvas'),
+  hostBadge: byId('host-badge'),
   cameraIdle: byId('camera-idle'),
   detectionBadge: byId('detection-badge'),
   detectionText: byId('detection-text'),
@@ -54,12 +57,17 @@ const ui = {
   toast: byId('toast'),
 };
 
-const FALLBACK_THRESHOLDS = { head: 0.20, shoulder: 0.14, torso: 0.26 };
+const FALLBACK_THRESHOLDS = {
+  head_offset: 0.20,
+  shoulder_tilt: 0.14,
+  torso_lean: 0.26,
+};
 const SEEN_KEY = 'postureguide.guide.seen';
 const THEME_KEY = 'postureguide.theme';
 const FOCUS_KEY = 'postureguide.focus';
 let busy = false;
 let toastTimer = 0;
+let engine = null;
 
 function showToast(text) {
   ui.toast.textContent = text;
@@ -134,14 +142,26 @@ function hideError() {
 }
 
 function setVideoActive(active) {
+  const hosted = engine && engine.kind === 'browser';
   if (active) {
-    ui.video.hidden = false;
-    ui.video.src = `${ui.video.dataset.feed}?t=${Date.now()}`;
+    if (hosted) {
+      ui.video.hidden = true;
+      ui.video.removeAttribute('src');
+      ui.browserVideo.hidden = false;
+      ui.overlayCanvas.hidden = false;
+    } else {
+      ui.browserVideo.hidden = true;
+      ui.overlayCanvas.hidden = true;
+      ui.video.hidden = false;
+      ui.video.src = `${ui.video.dataset.feed}?t=${Date.now()}`;
+    }
     ui.cameraIdle.classList.add('hidden');
     hideError();
   } else {
     ui.video.hidden = true;
     ui.video.removeAttribute('src');
+    ui.browserVideo.hidden = true;
+    ui.overlayCanvas.hidden = true;
     ui.cameraIdle.classList.remove('hidden');
     ui.detectionBadge.classList.add('hidden');
     hideError();
@@ -194,9 +214,12 @@ function explain(data) {
   if (data.checked) {
     const confidence = Number(data.confidence);
     const detail = Number.isFinite(confidence) ? ` Confidence ${Math.round(confidence * 100)}%.` : '';
+    const local = engine && engine.kind === 'browser'
+      ? ' Processing happens in this browser tab — nothing is uploaded.'
+      : '';
     return {
       state: 'Analyzing posture',
-      text: `Steps 3–4: ${data.landmarks || 33} body points found. We compared head, shoulders and the visible upper back with the comfort limits, then showed the tip on the right.${detail}`,
+      text: `Steps 3–4: ${data.landmarks || 33} body points found. We compared head, shoulders and the visible upper back with the comfort limits, then showed the tip on the right.${detail}${local}`,
     };
   }
   return {
@@ -271,7 +294,9 @@ function updateControls(data) {
   ui.livePill.dataset.tone = tone;
   ui.livePillText.textContent = mode === 'demo' ? 'DEMO' : running ? 'LIVE' : 'OFF';
   ui.servicePill.dataset.tone = running ? 'live' : 'idle';
-  ui.serviceText.textContent = running ? 'Service online' : 'Ready';
+  ui.serviceText.textContent = running
+    ? engine && engine.kind === 'browser' ? 'Running in browser' : 'Service online'
+    : 'Ready';
   ui.fps.textContent = running && data.fps ? `${data.fps} fps` : '— fps';
 
   if (mode === 'demo' && data.scenario) {
@@ -295,8 +320,9 @@ function updateConfidence(data) {
 }
 
 async function refreshStatus() {
+  if (!engine) return;
   try {
-    const data = await api('/api/status');
+    const data = await engine.status();
     const score = Number(data.score) || 0;
     const good = data.status === 'Good posture';
     const attention = data.status === 'Posture needs attention';
@@ -352,23 +378,28 @@ async function sendAction(action) {
   ui.message.textContent = 'Starting or stopping the posture assistant.';
   ui.activityState.textContent = 'Working…';
 
+  if (!engine) {
+    showError('The posture engine is still loading. Please try again in a moment.');
+    busy = false;
+    [ui.startBtn, ui.heroStartBtn, ui.idleStartBtn, ui.demoBtn, ui.heroDemoBtn, ui.stopBtn].forEach(
+      (btn) => { btn.disabled = false; }
+    );
+    return;
+  }
+
   if (action === 'start' || action === 'demo') setVideoActive(true);
 
   try {
-    const result = await api('/api/camera', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action }),
-    });
-    if (!result.ok) {
-      showError(result.error || 'The camera command was not accepted.');
+    const result = await engine.action(action);
+    if (!result || result.ok === false) {
+      showError((result && result.error) || 'The camera command was not accepted.');
       if (action !== 'stop') setVideoActive(false);
     } else {
-      showToast(action === 'stop' ? 'Camera stopped.' : action === 'demo' ? 'Demo mode starting.' : 'Starting live guidance…');
+      showToast(result.message || (action === 'stop' ? 'Camera stopped.' : action === 'demo' ? 'Demo mode starting.' : 'Starting live guidance…'));
     }
     if (action === 'stop') setVideoActive(false);
   } catch (error) {
-    showError(`Could not reach the posture service: ${error.message}`);
+    showError(`The posture engine could not complete that command: ${error.message}`);
     if (action !== 'stop') setVideoActive(false);
   } finally {
     busy = false;
@@ -419,6 +450,54 @@ ui.video.addEventListener('error', () => {
 });
 ui.video.addEventListener('load', hideError);
 
+class ServerEngine {
+  constructor() {
+    this.kind = 'server';
+  }
+
+  status() {
+    return api('/api/status');
+  }
+
+  action(action) {
+    return api('/api/camera', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action }),
+    });
+  }
+}
+
+async function chooseEngine() {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 1800);
+    let health = null;
+    try {
+      const response = await fetch('/health', { cache: 'no-store', signal: controller.signal });
+      if (response.ok) health = await response.json();
+    } finally {
+      clearTimeout(timer);
+    }
+    if (health && health.ok === true) {
+      engine = new ServerEngine();
+      return;
+    }
+  } catch (_) { /* static hosting has no Python service */ }
+
+  if (typeof globalThis.PostureBrowserEngine !== 'function') {
+    ui.servicePill.dataset.tone = 'error';
+    ui.serviceText.textContent = 'Engine unavailable';
+    showError('The browser posture engine could not be loaded. Check your connection and reload.');
+    return;
+  }
+  engine = new globalThis.PostureBrowserEngine({
+    video: ui.browserVideo,
+    canvas: ui.overlayCanvas,
+  });
+  if (ui.hostBadge) ui.hostBadge.textContent = 'Runs locally in your browser';
+}
+
 initTheme();
 initFocus();
 
@@ -426,5 +505,7 @@ let guideSeen = false;
 try { guideSeen = localStorage.getItem(SEEN_KEY) === '1'; } catch (_) { /* ignore */ }
 if (!guideSeen) setTimeout(showGuide, 350);
 
-refreshStatus();
-setInterval(refreshStatus, 800);
+chooseEngine().then(() => {
+  refreshStatus();
+  setInterval(refreshStatus, 800);
+});
